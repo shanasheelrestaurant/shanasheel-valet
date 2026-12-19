@@ -103,7 +103,7 @@ a.link{display:inline-flex;align-items:center;min-height:44px;color:var(--main);
 <button id="bShift" class="shift" type="button" hidden>Start shift: turn on alerts and keep screen on</button>
 </div></header>
 <div id="toast" class="toast" role="alert"></div>
-<p style="position:fixed;right:8px;bottom:4px;margin:0;font-size:11px;color:var(--mut);z-index:5">v16 · 16 Dec</p>
+<p style="position:fixed;right:8px;bottom:4px;margin:0;font-size:11px;color:var(--mut);z-index:5">v18 · 19 Dec</p>
 <main id="app">
 <div id="reqs"></div>
 <div class="tabs" role="toolbar" id="tabs"></div>
@@ -10255,16 +10255,16 @@ const fs = initializeFirestore(app, { localCache: persistentLocalCache() });
 // ---- places: change counts or names here ----
 // RTA Kite Beach (about 35 cars) has no fixed spaces: cars are saved by GPS spot, note and photo.
 const RTA_PIN = "25.17905,55.22061";       // RTA lot, opposite Common Grounds
-// Agreed layout (15 Dec): one entry (6B St gate), one exit. Receive and Delivery on the driveway under the dome.
-// All 45 inside spaces are VIP: Restaurant A 9, B 6, G 4, C 4, E 7, H 3 (33) · Cafe D 7 · Ready C 5. Regular cars go outside to RTA.
+// Layout (18 Dec): one entry (6B St gate), one exit. Receive under the wooden pergola, Delivery under the dome.
+// VIP only in G 4 + B 6. Every other inside space takes any car. RTA (no fixed spaces) only when the lot is full.
 const AREAS = [
   { k: "RTA", n: 0, lab: "RTA Kite Beach", out: true, free: true },
-  { k: "A", n: 9, lab: "A · VIP Restaurant" }, { k: "B", n: 6, lab: "B · VIP Restaurant" }, { k: "G", n: 4, lab: "G · VIP Restaurant (2 front, 2 behind)" },
-  { k: "C4", sh: "C 4", n: 4, lab: "C 4 · VIP Restaurant" }, { k: "E", n: 7, lab: "E · VIP Restaurant" }, { k: "H", n: 3, lab: "H · VIP Restaurant (shade)" },
-  { k: "D", n: 7, lab: "D · VIP Cafe" }, { k: "C5", sh: "Ready", n: 5, lab: "C 5 · Ready (car asked for, waiting)" },
+  { k: "G", n: 4, lab: "G · VIP (2 front, 2 behind)" }, { k: "B", n: 6, lab: "B · VIP" },
+  { k: "A", n: 9, lab: "A · any car" }, { k: "C", n: 9, lab: "C · any car" }, { k: "E", n: 7, lab: "E · any car" },
+  { k: "D", n: 7, lab: "D · any car" }, { k: "H", n: 3, lab: "H · any car (shade)" },
   { k: "OUT", sh: "Other", n: 0, lab: "Other place outside", out: true }];
 // Old area names from earlier test nights, so those cars still show.
-const OLD = { RCV: "Receive point", F: "Drop-off (old)", C: "C (old)", UNK: "Not saved in the app: check with the booth" };
+const OLD = { C4: "C (old)", C5: "Ready (old)", RCV: "Receive point", F: "Drop-off (old)", UNK: "Not saved in the app: check with the booth" };
 // ---- names of the spaces: change any name here (the order is the order on screen) ----
 const SPACES = {
   RCV: ["Front", "Behind"],
@@ -10273,15 +10273,15 @@ const SPACES = {
   E: ["E1", "E2", "E3", "E4", "E5", "E6", "E7"],
   B: ["B1", "B2", "B3", "B4", "B5", "B6"],
   G: ["G1 front", "G2 front", "G3 back", "G4 back"],
-  C4: ["C1", "C2", "C3", "C4"],
-  C5: ["Ready 1", "Ready 2", "Ready 3", "Ready 4", "Ready 5"],
+  C: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"],
   H: ["H1", "H2", "H3"],
 };
-const COLS = { RCV: 2, A: 5, B: 3, G: 2, C4: 4, E: 4, H: 3, D: 4, C5: 5 };
+const COLS = { A: 5, B: 3, G: 2, C: 5, E: 4, H: 3, D: 4 };
 // Where each guest type should go (proposal: VIP inside, Regular outside).
-const HINT = { R: "Regular: outside at RTA Kite Beach. RTA full? The nearest legal public space: save it as Other.", C: "Regular (Cafe): outside at RTA Kite Beach. RTA full? The nearest legal public space: save it as Other.",
-  VIP: "VIP Restaurant: inside, A, B, G, C 4, E or H.", VC: "VIP Cafe: inside, D (or E if D is full)." };
-const TYPES = [["R", "Restaurant"], ["C", "Cafe"], ["VIP", "VIP Restaurant"], ["VC", "VIP Cafe"]];
+const HINT = { R: "Inside first: any free space in A, C, E, D or H. Lot full? RTA. RTA full? The nearest legal public space: save it as Other.",
+  C: "Inside first: any free space in A, C, E, D or H. Lot full? RTA. RTA full? The nearest legal public space: save it as Other.",
+  VIP: "VIP: G or B, closest to the door. Both full? The nearest free space inside.", VC: "VIP: G or B, closest to the door. Both full? The nearest free space inside." };
+const TYPES = [["R", "Restaurant"], ["C", "Cafe"], ["VIP", "VIP"]];
 const areaLab = c => AREA[c.area]?.lab || OLD[c.area] || c.area;
 const AREA = Object.fromEntries(AREAS.map(a => [a.k, a]));
 let TABS = [["out", "Outside"], ["map", "Map"], ["in", "Inside"], ["called", "Requests"], ["all", "All parked"], ["done", "Returned"]];
@@ -10453,7 +10453,7 @@ async function shrink(file) {
 
 // ---------- park ----------
 function parkSheet(pre = {}) {
-  const st = { code: pre.code || "", ticket: pre.ticket || "", plate: pre.plate || "", type: pre.type || "R", area: AREA[pre.area] ? pre.area : (pre.type === "VIP" ? "A" : pre.type === "VC" ? "D" : "RTA"), slot: pre.slot || "", note: pre.note || "", photo: null, swapOf: pre.swapOf || null, editId: pre.editId || null };
+  const st = { code: pre.code || "", ticket: pre.ticket || "", plate: pre.plate || "", type: pre.type || "R", area: AREA[pre.area] ? pre.area : (pre.type === "VIP" || pre.type === "VC" ? "G" : "A"), slot: pre.slot || "", note: pre.note || "", photo: null, swapOf: pre.swapOf || null, editId: pre.editId || null };
   const used = new Set(active().filter(c => c.id !== st.editId && c.id !== st.swapOf).map(c => c.area + ":" + c.slot));
   open(`<h2>${st.swapOf ? "Swap: park the new car here" : st.editId ? "Move car " + esc(st.ticket) : "Park a car"}</h2>
   <div class="sub">${st.swapOf ? "The new car takes the old car's space." : "Ticket, place, save. The phone adds the GPS spot for cars outside."}</div>
@@ -10517,7 +10517,7 @@ async function save(st) {
 }
 function homeSheet(id) {
   const c = cars.find(x => x.id === id); if (!c) return;
-  const home = c.type === "VIP" ? "A" : c.type === "VC" ? "D" : "RTA";
+  const home = c.type === "VIP" || c.type === "VC" ? "G" : "A";
   open(`<h2>Now park ${esc(c.ticket)} at home</h2><div class="sub">You are driving the old car back. Pick its space.</div>
   <div class="btns"><button class="sec" type="button" id="hL">Later</button><button class="pri" type="button" id="hG">${home === "RTA" ? "Save it at RTA" : "Pick a space in " + home}</button></div>`);
   sh.onclick = e => { if (e.target.id === "hL") close(); if (e.target.id === "hG") parkSheet({ ...c, area: home, slot: "", editId: c.id }); };
@@ -10537,7 +10537,6 @@ async function carSheet(id) {
   <div class="btns">
    ${canCall() ? (CALLED.includes(c.status) ? `<button class="sec" type="button" data-a="uncall">Cancel request</button>` : `<button class="dang" type="button" data-a="call">Bring this car back</button>`) : ""}
    ${isCap() ? "" : `${c.status === "called" ? `<button class="dang" type="button" data-a="take">I'll get it</button>` : ""}
-   ${c.status === "fetching" && c.area !== "C5" ? `<button class="sec" type="button" data-a="toReady">Wait in Ready C 5</button>` : ""}
    ${c.status === "fetching" ? `<button class="pri" type="button" data-a="ready">At the Delivery point</button>` : ""}
    <button class="pri" type="button" data-a="ret">Handed to guest</button>
    ${isOut(c) ? `<button class="sec" type="button" data-a="swap">Swap with new car</button>` : ""}
@@ -10548,7 +10547,6 @@ async function carSheet(id) {
     if (a === "x") return close();
     if (a === "swap") return parkSheet({ area: c.area, slot: c.slot, note: isOut(c) ? c.note : "", swapOf: c.id });
     if (a === "move") return parkSheet({ ...c, editId: c.id });
-    if (a === "toReady") return parkSheet({ ...c, area: "C5", slot: "", editId: c.id });
     close(); act(c.id, a);
   };
   if (c.hasPhoto) { try { const p = await getDoc(doc(fs, "photos", c.id)); const im = $("cImg"); if (p.exists() && im && /^data:image\/jpeg;base64,/.test(p.data().img)) { im.src = p.data().img; im.hidden = false; } } catch (e) {} }
@@ -10611,12 +10609,28 @@ function capTypeSheet() {
 // ---------- alerts ----------
 let actx = null, wake = null, shiftOn = false;
 function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 6000); }
-function beep() {
-  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); [0, .28, .56].forEach(d => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
-    g.gain.setValueAtTime(.0001, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(.4, actx.currentTime + d + .02); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d + .22); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .25); }); } catch (e) {}
+function beep(n = 3) {
+  // A loud two-tone alarm: square waves through a limiter, so it cuts through a noisy driveway.
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume();
+    const comp = actx.createDynamicsCompressor(); comp.threshold.value = -6; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = .002; comp.release.value = .1;
+    const out = actx.createGain(); out.gain.value = 1; comp.connect(out); out.connect(actx.destination);
+    const t0 = actx.currentTime + .02;
+    for (let i = 0; i < n * 4; i++) { const d = t0 + i * .2, o = actx.createOscillator(), g = actx.createGain();
+      o.type = "square"; o.frequency.value = i % 2 ? 1400 : 1050; o.connect(g); g.connect(comp);
+      g.gain.setValueAtTime(.0001, d); g.gain.exponentialRampToValueAtTime(.9, d + .01); g.gain.setValueAtTime(.9, d + .16); g.gain.exponentialRampToValueAtTime(.0001, d + .19);
+      o.start(d); o.stop(d + .2); } } catch (e) {}
+}
+// Keep ringing every 8 seconds while a request is waiting for a driver (up to 2 minutes).
+let ringT = null, ringUntil = 0;
+function ringCheck() {
+  const waiting = !isCap() && cars.some(c => c.status === "called" && c.calledBy !== me);
+  if (waiting && !ringT) { ringUntil = Date.now() + 120000; ringT = setInterval(() => {
+      if (Date.now() > ringUntil || !cars.some(c => c.status === "called" && c.calledBy !== me)) { clearInterval(ringT); ringT = null; return; }
+      beep(2); navigator.vibrate?.([400, 150, 400]); }, 8000); }
+  if (!waiting && ringT) { clearInterval(ringT); ringT = null; }
 }
 function alertCall(c) {
-  beep(); navigator.vibrate?.([300, 120, 300, 120, 300]);
+  beep(3); navigator.vibrate?.([500, 150, 500, 150, 500, 150, 500]);
   const t = "Bring back " + c.ticket + " · " + place(c) + (c.plate ? " · " + c.plate : "");
   toast(t);
   try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Valet: car requested", { body: t, tag: c.id, renotify: true }); } catch (e) {}
@@ -10627,7 +10641,7 @@ async function startShift() {
   try { if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission(); } catch (e) {}
   const lock = async () => { try { wake = await navigator.wakeLock?.request("screen"); } catch (e) {} };
   await lock(); document.addEventListener("visibilitychange", () => { if (!document.hidden && shiftOn) lock(); });
-  toast("Shift started: alerts on, screen stays on."); $("toast").style.background = "var(--main)"; setTimeout(() => $("toast").style.background = "", 6100);
+  beep(1); toast("Shift started: alerts on, screen stays on. Did you hear the test sound? If not, turn the volume up (iPhone: switch off silent mode)."); $("toast").style.background = "var(--main)"; setTimeout(() => $("toast").style.background = "", 6100);
 }
 function checkCalls() {
   const now = new Set(cars.filter(c => c.status === "called").map(c => c.id));
@@ -10636,6 +10650,7 @@ function checkCalls() {
     if (seenReady) for (const id of rd) if (!seenReady.has(id)) { const c = cars.find(x => x.id === id); toast(c.ticket + " is at the Delivery point"); $("toast").style.background = "var(--main)"; setTimeout(() => $("toast").style.background = "", 6100); navigator.vibrate?.([120, 80, 120]); }
     seenReady = rd; }
   seenCalls = now;
+  ringCheck();
 }
 let seenReady = null;
 // ---------- supervisor: drivers ----------
